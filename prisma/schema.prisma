@@ -1,0 +1,134 @@
+generator client {
+  provider        = "prisma-client-js"
+  engineType      = "client"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum CertificateStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  name            String
+  passwordHash    String
+  sessionVersion  Int           @default(0)
+  role            Role          @default(USER)
+  suspendedAt     DateTime?
+  showNamePublic  Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  certificates    Certificate[]
+  payments        Payment[]
+}
+
+model Certificate {
+  id              String            @id @default(cuid())
+  slug            String            @unique
+  serial          String            @unique
+  verification    String            @unique
+  ownerId         String
+  owner           User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  recipientName   String
+  title           String
+  description     String
+  department      String
+  signatureName   String
+  awardDate       DateTime          @db.Date
+  status          CertificateStatus @default(DRAFT)
+  listed          Boolean           @default(true)
+  paidAt          DateTime?
+  publishedAt     DateTime?
+  removedAt       DateTime?
+  viewCount       Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  views           CertificateView[]
+  reports         Report[]
+
+  @@index([ownerId])
+  @@index([status, listed, publishedAt])
+}
+
+/// Deliberately has no foreign key to Certificate: payment history outlives it.
+model Payment {
+  id               String        @id @default(cuid())
+  userId           String?
+  user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  certificateRef   String
+  certificateTitle String
+  amountTaka       Int
+  senderNumber     String
+  trxId            String
+  status           PaymentStatus @default(PENDING)
+  note             String?
+  reviewedById     String?
+  reviewedAt       DateTime?
+  createdAt        DateTime      @default(now())
+
+  @@index([certificateRef])
+  @@index([status, createdAt])
+}
+
+/// Append-only history of publication. Also stops a short slug being reused.
+model CertificatePublication {
+  id             String    @id @default(cuid())
+  certificateRef String
+  slug           String
+  publishedAt    DateTime  @default(now())
+  endedAt        DateTime?
+
+  @@index([certificateRef])
+  @@index([slug])
+}
+
+model CertificateView {
+  certificateId String
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  visitorHash   String
+  day           String
+
+  @@id([certificateId, visitorHash, day])
+}
+
+model Report {
+  id            String      @id @default(cuid())
+  certificateId String
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  reason        String
+  createdAt     DateTime    @default(now())
+  resolvedAt    DateTime?
+}
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  targetId  String
+  detail    String?
+  createdAt DateTime @default(now())
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
