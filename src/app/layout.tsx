@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -18,6 +19,7 @@ const display = localFont({
     },
   ],
 });
+
 const body = localFont({
   variable: "--f-body",
   src: [
@@ -38,11 +40,13 @@ const body = localFont({
     },
   ],
 });
+
 const bangla = localFont({
   variable: "--f-bangla",
   preload: false,
   src: "../../assets/fonts/NotoSerifBengali_400Regular.ttf",
 });
+
 const script = localFont({
   variable: "--f-script",
   src: "../../assets/fonts/PinyonScript_400Regular.ttf",
@@ -58,6 +62,7 @@ export const metadata: Metadata = {
   description:
     "The Institute of Extraordinary Nonsense. Fictional certificates for completely unnecessary achievements.",
 };
+
 export const viewport: Viewport = { themeColor: "#082a22" };
 
 export default function RootLayout({
@@ -70,7 +75,32 @@ export default function RootLayout({
       lang="en"
       className={`${display.variable} ${body.variable} ${bangla.variable} ${script.variable}`}
     >
-      <body>{children}</body>
+      <head>
+        <Script
+          id="facebook-pixel"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              !function(f,b,e,v,n,t,s)
+              {if(f.fbq)return;n=f.fbq=function(){
+              n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+              if(!f._fbq)f._fbq=n;
+              n.push=n;n.loaded=!0;n.version='2.0';
+              n.queue=[];t=b.createElement(e);t.async=!0;
+              t.src=v;s=b.getElementsByTagName(e)[0];
+              s.parentNode.insertBefore(t,s)}
+              (window, document,'script',
+              'https://connect.facebook.net/en_US/fbevents.js');
+              fbq('init', '1198818779757155');
+              fbq('track', 'PageView');
+            `,
+          }}
+        />
+      </head>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
